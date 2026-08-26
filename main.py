@@ -1,18 +1,27 @@
-"""Desktop Library - Step 1 MVP.
+"""Desktop Library - Step 2 MVP.
 
-This first scaffold intentionally limits dropped-file handling to logging the
-absolute path of each PDF. PDF parsing, copying, and persistence belong to a
-later step.
+The UI remains a frameless, transparent desktop widget. Dropped PDFs are
+copied and rendered by a worker thread; the worker deliberately extracts only
+the first page for now. Table-of-contents parsing and other metadata can be
+added without changing the drop-zone contract.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPoint, Qt, pyqtSignal
-from PyQt6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent
+import fitz
+from PyQt6.QtCore import QMimeData, QObject, QPoint, Qt, QThread, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import (
+    QCloseEvent,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDragMoveEvent,
+    QDropEvent,
+)
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -24,6 +33,88 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+if sys.platform == "win32":
+    import winreg
+else:
+    winreg = None
+
+
+def get_app_dir() -> Path:
+    """Return the directory containing the script or packaged executable.
+
+    PyInstaller sets ``sys.frozen`` and runs the application from the
+    executable path. In normal Python execution, assets should live beside
+    this source file instead of depending on the process working directory.
+    """
+
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def ensure_asset_directories() -> tuple[Path, Path, Path]:
+    """Create and return the app, books, and covers locations."""
+
+    app_dir = get_app_dir()
+    assets_dir = app_dir / "assets"
+    books_dir = assets_dir / "books"
+    covers_dir = assets_dir / "covers"
+
+    books_dir.mkdir(parents=True, exist_ok=True)
+    covers_dir.mkdir(parents=True, exist_ok=True)
+    return app_dir, books_dir, covers_dir
+
+
+class PdfImportWorker(QObject):
+    """Copy one PDF and render its first page away from the UI thread."""
+
+    completed = pyqtSignal(str)
+    failed = pyqtSignal(str, str)
+    finished = pyqtSignal()
+
+    def __init__(
+        self,
+        source_path: str,
+        books_dir: Path,
+        covers_dir: Path,
+    ) -> None:
+        super().__init__()
+        self.source_path = source_path
+        self.books_dir = books_dir
+        self.covers_dir = covers_dir
+
+    @pyqtSlot()
+    def run(self) -> None:
+        """Copy the source PDF and save a PNG rendered from page 0."""
+
+        try:
+            source = Path(os.path.abspath(self.source_path))
+            self.books_dir.mkdir(parents=True, exist_ok=True)
+            self.covers_dir.mkdir(parents=True, exist_ok=True)
+
+            copied_pdf = self.books_dir / source.name
+            if source.resolve() != copied_pdf.resolve():
+                # Keep the original filename so the cover can use its stem.
+                shutil.copy2(source, copied_pdf)
+
+            cover_path = self.covers_dir / f"{copied_pdf.stem}.png"
+            document = fitz.open(str(copied_pdf))
+            try:
+                if document.page_count == 0:
+                    raise ValueError("PDF has no pages")
+
+                page = document.load_page(0)
+                pixmap = page.get_pixmap(alpha=False)
+                pixmap.save(str(cover_path))
+            finally:
+                document.close()
+
+            self.completed.emit(str(cover_path.resolve()))
+        except Exception as error:  # Report failures without terminating the thread.
+            self.failed.emit(self.source_path, str(error))
+        finally:
+            self.finished.emit()
 
 
 class PdfDropZone(QFrame):
@@ -126,7 +217,10 @@ class PdfDropZone(QFrame):
 
 
 class DesktopLibrary(QWidget):
-    """Frameless, transparent desktop widget for the initial MVP."""
+    """Frameless, transparent desktop widget for the Step 2 MVP."""
+
+    _STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    _STARTUP_VALUE_NAME = "DesktopLibrary"
 
     _WINDOW_FLAGS = (
         Qt.WindowType.FramelessWindowHint
@@ -146,8 +240,13 @@ class DesktopLibrary(QWidget):
         self.setMinimumSize(360, 240)
         self.resize(480, 320)
 
+        self.app_dir, self.books_dir, self.covers_dir = ensure_asset_directories()
+        self.assets_dir = self.app_dir / "assets"
+        self._threads: dict[int, QThread] = {}
+        self._workers: dict[int, PdfImportWorker] = {}
+
         self.drop_zone = PdfDropZone(self)
-        self.drop_zone.pdfsDropped.connect(self._print_dropped_paths)
+        self.drop_zone.pdfsDropped.connect(self._start_pdf_imports)
 
         self.close_button = QToolButton(self)
         self.close_button.setObjectName("closeButton")
@@ -232,18 +331,139 @@ class DesktopLibrary(QWidget):
                 background-color: rgba(166, 65, 75, 225);
                 border-color: rgba(255, 190, 195, 235);
             }
+
+            QMenu {
+                color: rgba(239, 245, 252, 240);
+                background-color: rgba(22, 29, 43, 245);
+                border: 1px solid rgba(160, 177, 204, 170);
+                padding: 4px;
+            }
+
+            QMenu::item {
+                padding: 7px 22px 7px 12px;
+                border-radius: 5px;
+            }
+
+            QMenu::item:selected {
+                background-color: rgba(69, 125, 151, 210);
+            }
             """
         )
 
+    def _start_pdf_imports(self, paths: list[str]) -> None:
+        """Start one worker thread per dropped PDF."""
+
+        for source_path in paths:
+            thread = QThread(self)
+            worker = PdfImportWorker(source_path, self.books_dir, self.covers_dir)
+            worker.moveToThread(thread)
+
+            thread.started.connect(worker.run)
+            worker.completed.connect(self._on_cover_saved)
+            worker.failed.connect(self._on_import_failed)
+            worker.finished.connect(thread.quit)
+            worker.finished.connect(worker.deleteLater)
+
+            job_id = id(thread)
+            self._threads[job_id] = thread
+            self._workers[job_id] = worker
+
+            thread.finished.connect(thread.deleteLater)
+            thread.finished.connect(lambda job_id=job_id: self._cleanup_job(job_id))
+            thread.start()
+
+    def _cleanup_job(self, job_id: int) -> None:
+        self._workers.pop(job_id, None)
+        self._threads.pop(job_id, None)
+
     @staticmethod
-    def _print_dropped_paths(paths: list[str]) -> None:
-        for path in paths:
-            print(path, flush=True)
+    def _on_cover_saved(cover_path: str) -> None:
+        print(f"Cover saved at: {cover_path}", flush=True)
+
+    @staticmethod
+    def _on_import_failed(source_path: str, error: str) -> None:
+        print(f"Could not process PDF '{source_path}': {error}", flush=True)
+
+    def _startup_command(self) -> str:
+        """Build the command stored in the Windows Startup registry value."""
+
+        executable = Path(sys.executable).resolve()
+        if getattr(sys, "frozen", False):
+            return f'"{executable}"'
+
+        script_path = Path(__file__).resolve()
+        return f'"{executable}" "{script_path}"'
+
+    def auto_start_enabled(self) -> bool:
+        """Return whether the Desktop Library Startup value is present."""
+
+        if winreg is None:
+            return False
+
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                self._STARTUP_KEY,
+                0,
+                winreg.KEY_READ,
+            ) as key:
+                value, _ = winreg.QueryValueEx(key, self._STARTUP_VALUE_NAME)
+        except (FileNotFoundError, OSError):
+            return False
+
+        return bool(value)
+
+    def toggle_auto_start(self, enable: bool) -> bool:
+        """Add or remove this application from the current user's Startup key."""
+
+        if winreg is None:
+            print("Auto-start is only available on Windows.", flush=True)
+            return False
+
+        if enable:
+            with winreg.CreateKeyEx(
+                winreg.HKEY_CURRENT_USER,
+                self._STARTUP_KEY,
+                0,
+                winreg.KEY_SET_VALUE,
+            ) as key:
+                winreg.SetValueEx(
+                    key,
+                    self._STARTUP_VALUE_NAME,
+                    0,
+                    winreg.REG_SZ,
+                    self._startup_command(),
+                )
+        else:
+            try:
+                with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER,
+                    self._STARTUP_KEY,
+                    0,
+                    winreg.KEY_SET_VALUE,
+                ) as key:
+                    winreg.DeleteValue(key, self._STARTUP_VALUE_NAME)
+            except FileNotFoundError:
+                pass
+
+        return True
 
     def _show_context_menu(self, global_position: QPoint) -> None:
         menu = QMenu(self)
+        auto_start_enabled = self.auto_start_enabled()
+        auto_start_action = menu.addAction(
+            "Disable Auto-Start" if auto_start_enabled else "Enable Auto-Start"
+        )
+        menu.addSeparator()
         quit_action = menu.addAction("Quit")
-        if menu.exec(global_position) is quit_action:
+
+        selected_action = menu.exec(global_position)
+        if selected_action == auto_start_action:
+            try:
+                self.toggle_auto_start(not auto_start_enabled)
+            except OSError as error:
+                print(f"Could not update auto-start: {error}", flush=True)
+        elif selected_action == quit_action:
             self.close()
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
@@ -272,7 +492,18 @@ class DesktopLibrary(QWidget):
             return
 
         event.acceptProposedAction()
-        self._print_dropped_paths(paths)
+        self._start_pdf_imports(paths)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Let active import workers finish before their QThreads are destroyed."""
+
+        active_threads = tuple(self._threads.values())
+        for thread in active_threads:
+            thread.quit()
+        for thread in active_threads:
+            thread.wait()
+
+        super().closeEvent(event)
 
 
 def _center_on_primary_screen(widget: QWidget) -> None:
