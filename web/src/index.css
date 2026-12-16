@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #19120d;
+    color: #f6ecd9;
+  }
+
+  body {
+    margin: 0;
+    font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+/* 16x16 Dark Spruce Plank Pixel Wallpaper + Warm Lantern Glow */
+.mc-study-stage {
+  background-color: #1b130e;
+  background-image:
+    radial-gradient(ellipse 920px 540px at 50% 8%, rgba(245, 174, 72, 0.16), transparent 70%),
+    radial-gradient(ellipse 680px 460px at 85% 42%, rgba(206, 124, 52, 0.1), transparent 72%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' fill='%231d140f'/%3E%3Crect y='0' width='64' height='4' fill='%23231912'/%3E%3Crect y='16' width='64' height='4' fill='%23160f0b'/%3E%3Crect y='20' width='64' height='4' fill='%23241913'/%3E%3Crect y='32' width='64' height='4' fill='%23150e0a'/%3E%3Crect y='36' width='64' height='4' fill='%23221811'/%3E%3Crect y='48' width='64' height='4' fill='%23150e0a'/%3E%3Crect y='52' width='64' height='4' fill='%23251a13'/%3E%3Crect x='28' y='0' width='4' height='16' fill='%23140d09'/%3E%3Crect x='60' y='16' width='4' height='16' fill='%23140d09'/%3E%3Crect x='12' y='32' width='4' height='16' fill='%23140d09'/%3E%3Crect x='44' y='48' width='4' height='16' fill='%23140d09'/%3E%3C/svg%3E");
+  background-size: auto, auto, 64px 64px;
+  image-rendering: auto;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Oak Plank Frame (warm Minecraft oak block bevel) */
+.mc-oak-panel {
+  background-color: #a97f49;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' fill='%23a97f49'/%3E%3Crect y='0' width='64' height='4' fill='%23b88d54'/%3E%3Crect y='12' width='64' height='4' fill='%23976f3d'/%3E%3Crect y='16' width='64' height='4' fill='%23b58b52'/%3E%3Crect y='28' width='64' height='4' fill='%23936b39'/%3E%3Crect y='32' width='64' height='4' fill='%23b98e55'/%3E%3Crect y='44' width='64' height='4' fill='%23966e3c'/%3E%3Crect y='48' width='64' height='4' fill='%23b48a50'/%3E%3Crect y='60' width='64' height='4' fill='%23916938'/%3E%3Crect x='28' y='0' width='4' height='16' fill='%23855f31'/%3E%3Crect x='56' y='16' width='4' height='16' fill='%23855f31'/%3E%3Crect x='16' y='32' width='4' height='16' fill='%23855f31'/%3E%3Crect x='44' y='48' width='4' height='16' fill='%23855f31'/%3E%3C/svg%3E");
+  border: 3px solid #2b1b0e;
+  box-shadow:
+    inset 3px 3px 0 #d5ad73,
+    inset -3px -3px 0 #6e4d26,
+    0 6px 0 #120b06,
+    0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Dark Spruce Beam Panel */
+.mc-spruce-panel {
+  background-color: #362417;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' shape-rendering='crispEdges'%3E%3Crect width='64' height='32' fill='%23362417'/%3E%3Crect y='0' width='64' height='4' fill='%23412c1d'/%3E%3Crect y='12' width='64' height='4' fill='%232b1c11'/%3E%3Crect y='16' width='64' height='4' fill='%233e291a'/%3E%3Crect y='28' width='64' height='4' fill='%23291a10'/%3E%3C/svg%3E");
+  border: 3px solid #160e08;
+  box-shadow:
+    inset 3px 3px 0 #563b27,
+    inset -3px -3px 0 #21150c,
+    0 6px 0 #0e0905;
+}
+
+/* Lectern Parchment Book-Page Card */
+.mc-parchment-card {
+  background-color: #f4ead5;
+  color: #2c1e12;
+  border: 3px solid #3c2614;
+  box-shadow:
+    inset 3px 3px 0 #fffaf0,
+    inset -3px -3px 0 #d6c39f,
+    0 5px 0 #1a1008;
+}
+
+/* Minecraft Chest / Inventory Recessed Slot */
+.mc-slot {
+  background-color: #6b4d2b;
+  border: 3px solid #2a1a0d;
+  box-shadow:
+    inset 3px 3px 0 #473119,
+    inset -3px -3px 0 #9f7948;
+}
+
+.mc-slot-active {
+  background-color: #825e34;
+  border: 3px solid #f7c95c;
+  box-shadow:
+    inset 3px 3px 0 #593e20,
+    inset -3px -3px 0 #b98f58,
+    0 0 0 2px #2a1a0d;
+}
+
+/* Tactile 3D Pixel Block Buttons */
+.mc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  border: 3px solid #181009;
+  transition: transform 80ms steps(2), filter 120ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mc-btn:hover {
+  filter: brightness(1.07);
+}
+
+.mc-btn:active {
+  transform: translateY(3px);
+}
+
+.mc-btn-emerald {
+  background-color: #3b8526;
+  color: #fffdf7;
+  text-shadow: 0 2px 0 #1d4711;
+  box-shadow:
+    inset 3px 3px 0 #6cc349,
+    inset -3px -3px 0 #245716,
+    0 4px 0 #110b06;
+}
+
+.mc-btn-emerald:active {
+  box-shadow:
+    inset 3px 3px 0 #56a637,
+    inset -3px -3px 0 #245716,
+    0 1px 0 #110b06;
+}
+
+.mc-btn-oak {
+  background-color: #b4874e;
+  color: #24160b;
+  text-shadow: 0 1px 0 rgba(255, 243, 219, 0.5);
+  box-shadow:
+    inset 3px 3px 0 #deb77d,
+    inset -3px -3px 0 #7b572c,
+    0 4px 0 #110b06;
+}
+
+.mc-btn-oak:active {
+  box-shadow:
+    inset 3px 3px 0 #cfa66c,
+    inset -3px -3px 0 #7b572c,
+    0 1px 0 #110b06;
+}
+
+.mc-btn-dark {
+  background-color: #463120;
+  color: #f5ead6;
+  text-shadow: 0 2px 0 #1d120a;
+  box-shadow:
+    inset 2px 2px 0 #694b33,
+    inset -2px -2px 0 #281b11,
+    0 3px 0 #110b06;
+}
+
+/* Minecraft Advancement Toast */
+.mc-toast-badge {
+  background-color: #261b13;
+  border: 3px solid #593e26;
+  box-shadow:
+    inset 2px 2px 0 #7c5938,
+    inset -2px -2px 0 #150e09,
+    0 4px 0 #0f0a06;
+}
+
+/* Repeating 16x16 Pixel Bookshelf Divider Strip */
+.mc-bookshelf-strip {
+  height: 36px;
+  background-repeat: repeat-x;
+  background-size: 144px 36px;
+  image-rendering: pixelated;
+  border-top: 3px solid #140c06;
+  border-bottom: 3px solid #140c06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' shape-rendering='crispEdges'%3E%3Crect width='48' height='12' fill='%2325170d'/%3E%3Crect width='48' height='2' fill='%23a97f49'/%3E%3Crect y='10' width='48' height='2' fill='%238c6536'/%3E%3Crect x='2' y='3' width='4' height='7' fill='%239b2d2a'/%3E%3Crect x='3' y='4' width='2' height='1' fill='%23e7c36a'/%3E%3Crect x='7' y='2' width='3' height='8' fill='%232e5c8a'/%3E%3Crect x='8' y='4' width='1' height='3' fill='%23dbe8f4'/%3E%3Crect x='11' y='4' width='4' height='6' fill='%233d7a47'/%3E%3Crect x='16' y='2' width='5' height='8' fill='%23c58b32'/%3E%3Crect x='17' y='3' width='3' height='1' fill='%23fff1c2'/%3E%3Crect x='22' y='3' width='3' height='7' fill='%23683b7a'/%3E%3Crect x='26' y='2' width='4' height='8' fill='%23a64b35'/%3E%3Crect x='31' y='3' width='4' height='7' fill='%232e6b6e'/%3E%3Crect x='36' y='2' width='5' height='8' fill='%23d4c39b'/%3E%3Crect x='37' y='4' width='3' height='1' fill='%23594633'/%3E%3Crect x='42' y='3' width='4' height='7' fill='%23823344'/%3E%3C/svg%3E");
+}

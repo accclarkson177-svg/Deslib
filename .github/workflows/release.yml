@@ -1,0 +1,47 @@
+name: Release Windows Portable Zip
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build Deslib.exe, Uninstall.exe, library.json and package zip
+        run: |
+          python tools/make_icon.py
+          python -m PyInstaller --noconfirm --clean Deslib.spec
+          python tools/make_package.py
+
+      - name: Verify 3-file zip contents
+        run: |
+          python -c "import zipfile, glob; z = glob.glob('dist/Deslib-v*-windows-x64.zip')[0]; names = zipfile.ZipFile(z).namelist(); print(z, names); assert names == ['Deslib.exe', 'Uninstall.exe', 'library.json']"
+
+      - name: Upload Release Assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Deslib-v*-windows-x64.zip
+            dist/Deslib-windows-x64.zip

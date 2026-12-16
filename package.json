@@ -1,0 +1,19 @@
+{
+  "name": "deslib-root",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Deslib (桌面图书馆) — Realistic 3D Spine Bookshelf Desktop Widget for Windows & Promotional Website",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/accclarkson177-svg/Deslib.git"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@deslib/web",
+    "build:web": "npm run build --workspace=@deslib/web",
+    "preview:web": "npm run preview --workspace=@deslib/web",
+    "typecheck": "npm run typecheck --workspace=@deslib/web"
+  }
+}
