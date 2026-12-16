@@ -302,9 +302,9 @@ export const LiveShelfDemo: React.FC = () => {
   };
 
   const wallpaperStyles: Record<WallpaperKind, string> = {
-    dark: 'linear-gradient(135deg, #1b273d 0%, #2b213b 55%, #3d2238 100%)',
-    warm: 'linear-gradient(135deg, #354c52 0%, #6d5f4e 55%, #a17955 100%)',
-    light: 'linear-gradient(135deg, #d7e2ec 0%, #e8dfd5 60%, #eed8c4 100%)'
+    dark: 'radial-gradient(ellipse 70% 60% at 20% 15%, rgba(79, 114, 184, 0.28), transparent 65%), linear-gradient(135deg, #162136 0%, #241c38 55%, #371e35 100%)',
+    warm: 'radial-gradient(ellipse 75% 65% at 78% 18%, rgba(255, 224, 168, 0.45) 0%, transparent 62%), linear-gradient(148deg, #482b3f 0%, #8b4749 40%, #d37e58 76%, #f0be86 100%)',
+    light: 'radial-gradient(ellipse 70% 60% at 80% 20%, rgba(255, 245, 232, 0.7), transparent 65%), linear-gradient(135deg, #d7e4f0 0%, #eae2dc 55%, #f3dfd0 100%)'
   };
 
   const boardStyles: Record<
