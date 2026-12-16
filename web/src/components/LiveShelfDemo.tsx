@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, Layers, Plus, Sparkles } from 'lucide-react';
 
 type BookStatus = 'to_read' | 'reading' | 'done';
 type ShelfMaterial = 'walnut' | 'oak' | 'glass';
@@ -238,6 +238,7 @@ export const LiveShelfDemo: React.FC = () => {
   const [ghostTitle, setGhostTitle] = useState<string | null>(null);
   const [poolIndex, setPoolIndex] = useState(0);
   const [dragOver, setDragOver] = useState(false);
+  const [twoRows, setTwoRows] = useState(false);
 
   const activeBook = books.find((b) => b.id === hoveredId) ?? null;
 
@@ -276,11 +277,18 @@ export const LiveShelfDemo: React.FC = () => {
         title,
         pages: customPages ?? template.pages
       };
-      setBooks((prev) => [...prev.slice(-8), newBook]);
+      setBooks((prev) => [...prev.slice(-11), newBook]);
       setGhostTitle(null);
       setHoveredId(id);
     }, 680);
   };
+
+  const maxPerRow = twoRows ? 5 : 8;
+  const rows: DemoBook[][] = [];
+  for (let i = 0; i < books.length; i += maxPerRow) {
+    rows.push(books.slice(i, i + maxPerRow));
+  }
+  if (rows.length === 0) rows.push([]);
 
   const sortByStatus = () => {
     const rank: Record<BookStatus, number> = { reading: 0, to_read: 1, done: 2 };
@@ -399,6 +407,21 @@ export const LiveShelfDemo: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => setTwoRows((v) => !v)}
+            className={`px-2.5 py-1 text-xs font-bold transition ${
+              twoRows
+                ? 'border-2 border-[#f7c95c] bg-[#855e33] text-[#fff8e7]'
+                : 'border-2 border-[#1d120a] bg-[#2c1d12] text-[#cbb698] hover:text-white'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <Layers className="h-3.5 w-3.5" />
+              {twoRows ? '双层书架' : '单层书架'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => simulateImport()}
             className="mc-btn mc-btn-emerald px-2.5 py-1 text-xs"
           >
@@ -502,204 +525,224 @@ export const LiveShelfDemo: React.FC = () => {
           )}
         </div>
 
-        {/* 3D Bookshelf Row */}
+        {/* 3D Bookshelf Rows (auto-wraps onto multiple boards) */}
         <div
-          className="relative flex flex-col items-center"
+          className="relative flex flex-col items-center gap-12"
           onMouseLeave={() => setHoveredId('')}
         >
-          <div className="flex items-end gap-[3px] px-7">
-            {books.map((book, idx) => {
-              const pulled = hoveredId === book.id;
-              const sw = spineWidth(book.pages);
-              const sh = spineHeight(book.pages, idx);
-              const coverW = Math.round(sh * 0.72);
-              const slotW = pulled ? coverW + 14 : sw;
-              const isDarkCover =
-                book.id === 'b5' || book.id === 'b6' || book.id === 'b7' || book.id === 'b8' || book.id.startsWith('new');
+          {rows.map((rowBooks, rowIdx) => {
+            const isLastRow = rowIdx === rows.length - 1;
+            return (
+              <div key={`row-${rowIdx}`} className="relative flex flex-col items-center">
+                <div className="flex items-end gap-[3px] px-7">
+                  {rowBooks.map((book, idx) => {
+                    const globalIdx = rowIdx * maxPerRow + idx;
+                    const pulled = hoveredId === book.id;
+                    const sw = spineWidth(book.pages);
+                    const sh = spineHeight(book.pages, globalIdx);
+                    const coverW = Math.round(sh * 0.72);
+                    const slotW = pulled ? coverW + 14 : sw;
+                    const isDarkCover =
+                      book.id === 'b5' ||
+                      book.id === 'b6' ||
+                      book.id === 'b7' ||
+                      book.id === 'b8' ||
+                      book.id.startsWith('new');
 
-              return (
-                <div
-                  key={book.id}
-                  onMouseEnter={() => setHoveredId(book.id)}
-                  onClick={() => setHoveredId(book.id)}
-                  onDoubleClick={() => cycleStatus(book.id)}
-                  style={{
-                    width: `${slotW}px`,
-                    height: `${sh}px`,
-                    transition: 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)'
-                  }}
-                  className="group relative shrink-0 cursor-pointer select-none"
-                >
-                  {/* Red silk bookmark ribbon for 'reading' books */}
-                  {book.status === 'reading' && (
-                    <div
-                      style={{
-                        transform: pulled ? 'translateY(-12px)' : 'translateY(0)'
-                      }}
-                      className="pointer-events-none absolute -top-3.5 left-3 z-20 h-4 w-2 bg-gradient-to-r from-[#8f1f26] via-[#d93842] to-[#7a181e] transition-transform duration-300 [clip-path:polygon(0_0,50%_26%,100%_0,100%_100%,0_100%)]"
-                    />
+                    return (
+                      <div
+                        key={book.id}
+                        onMouseEnter={() => setHoveredId(book.id)}
+                        onClick={() => setHoveredId(book.id)}
+                        onDoubleClick={() => cycleStatus(book.id)}
+                        style={{
+                          width: `${slotW}px`,
+                          height: `${sh}px`,
+                          transition: 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)'
+                        }}
+                        className="group relative shrink-0 cursor-pointer select-none"
+                      >
+                        {/* Red silk bookmark ribbon for 'reading' books */}
+                        {book.status === 'reading' && (
+                          <div
+                            style={{
+                              transform: pulled ? 'translateY(-12px)' : 'translateY(0)'
+                            }}
+                            className="pointer-events-none absolute -top-3.5 left-3 z-20 h-4 w-2 bg-gradient-to-r from-[#8f1f26] via-[#d93842] to-[#7a181e] transition-transform duration-300 [clip-path:polygon(0_0,50%_26%,100%_0,100%_100%,0_100%)]"
+                          />
+                        )}
+
+                        {!pulled ? (
+                          /* Resting Physical Cloth Spine */
+                          <div
+                            style={{
+                              width: `${sw}px`,
+                              height: `${sh}px`,
+                              background: `linear-gradient(90deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 10%, rgba(255,255,255,0.14) 30%, rgba(0,0,0,0) 56%, rgba(0,0,0,0.22) 88%, rgba(0,0,0,0.48) 100%), ${book.color}`,
+                              opacity: book.status === 'done' ? 0.76 : 1
+                            }}
+                            className="relative flex flex-col items-center justify-between overflow-hidden rounded-[2.5px] border border-black/45 py-2.5 shadow-[0_3px_6px_rgba(0,0,0,0.35)] transition-transform duration-200"
+                          >
+                            {/* Top dust overlay for long-untouched books */}
+                            {book.dust && (
+                              <div className="pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[#e8e1d3]/50 to-transparent" />
+                            )}
+
+                            {/* Foil top double bands */}
+                            <div className="w-[76%] space-y-[2px]">
+                              <div className="h-px bg-[#ebd09a]/75" />
+                              <div className="h-px bg-[#ebd09a]/55" />
+                            </div>
+
+                            {/* Vertical Spine Title */}
+                            <div
+                              style={{ writingMode: 'vertical-rl' }}
+                              className="my-1 max-h-[118px] overflow-hidden whitespace-nowrap text-ellipsis font-serif text-[11.5px] font-semibold tracking-[0.04em] text-[#f5e7c6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]"
+                            >
+                              {book.title}
+                            </div>
+
+                            {/* Bottom ornament or Done checkmark */}
+                            <div className="flex w-full flex-col items-center gap-1.5">
+                              {book.status === 'done' ? (
+                                <span className="text-[10px] font-bold text-[#ebd09a]">✓</span>
+                              ) : (
+                                <span className="h-1.5 w-1.5 rotate-45 bg-[#e0bd79]/85" />
+                              )}
+                              <div className="w-[76%] space-y-[2px]">
+                                <div className="h-px bg-[#ebd09a]/55" />
+                                <div className="h-px bg-[#ebd09a]/75" />
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Pulled-Out 3D Turned Book (foreshortened spine + front cover facing user) */
+                          <div
+                            style={{ height: `${sh}px` }}
+                            className="flex -translate-y-3 items-stretch drop-shadow-[0_14px_18px_rgba(0,0,0,0.48)] transition-all duration-300"
+                          >
+                            {/* Foreshortened angled spine */}
+                            <div
+                              style={{
+                                width: '12px',
+                                background: `linear-gradient(90deg, rgba(0,0,0,0.58), rgba(0,0,0,0.22)), ${book.color}`
+                              }}
+                              className="shrink-0 rounded-l-[2px] border-y border-l border-black/50 [transform:skewY(5deg)]"
+                            />
+                            {/* Front Cover */}
+                            <div
+                              style={{
+                                width: `${coverW}px`,
+                                background: book.coverBg
+                              }}
+                              className="relative flex flex-col justify-between overflow-hidden rounded-r-[3px] border border-black/35 p-3 text-left"
+                            >
+                              {/* Hinge crease & glossy sweep */}
+                              <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/30 via-white/15 to-transparent" />
+                              <div
+                                style={{ backgroundColor: book.coverAccent }}
+                                className="h-1 w-9 rounded-full opacity-80"
+                              />
+                              <div>
+                                <div
+                                  style={{ color: isDarkCover ? '#fff9ed' : '#1e2430' }}
+                                  className="font-serif text-[13px] font-bold leading-snug"
+                                >
+                                  {book.title}
+                                </div>
+                                <div
+                                  style={{
+                                    color: isDarkCover ? 'rgba(255,248,235,0.72)' : 'rgba(30,36,48,0.65)'
+                                  }}
+                                  className="mt-1 text-[10px] leading-tight"
+                                >
+                                  {book.subtitle}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span
+                                  style={{
+                                    color: isDarkCover ? 'rgba(255,248,235,0.65)' : 'rgba(30,36,48,0.58)'
+                                  }}
+                                  className="truncate text-[9.5px]"
+                                >
+                                  {book.author}
+                                </span>
+                                <BookOpen
+                                  className="h-3 w-3 shrink-0 opacity-60"
+                                  style={{ color: book.coverAccent }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Ghost placeholder spine while importing */}
+                  {isLastRow && ghostTitle && (
+                    <div className="flex h-[168px] w-[34px] animate-pulse items-center justify-center rounded-[2.5px] border border-dashed border-white/75 bg-white/20 px-1">
+                      <span
+                        style={{ writingMode: 'vertical-rl' }}
+                        className="max-h-[132px] overflow-hidden text-[11px] font-semibold text-white"
+                      >
+                        {ghostTitle}
+                      </span>
+                    </div>
                   )}
 
-                  {!pulled ? (
-                    /* Resting Physical Cloth Spine */
-                    <div
-                      style={{
-                        width: `${sw}px`,
-                        height: `${sh}px`,
-                        background: `linear-gradient(90deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.12) 10%, rgba(255,255,255,0.14) 30%, rgba(0,0,0,0) 56%, rgba(0,0,0,0.22) 88%, rgba(0,0,0,0.48) 100%), ${book.color}`,
-                        opacity: book.status === 'done' ? 0.76 : 1
-                      }}
-                      className="relative flex flex-col items-center justify-between overflow-hidden rounded-[2.5px] border border-black/45 py-2.5 shadow-[0_3px_6px_rgba(0,0,0,0.35)] transition-transform duration-200"
-                    >
-                      {/* Top dust overlay for long-untouched books */}
-                      {book.dust && (
-                        <div className="pointer-events-none absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[#e8e1d3]/50 to-transparent" />
-                      )}
+                  {/* Iron Bookend at end of each row */}
+                  <div className="ml-1 flex items-end">
+                    <div className="h-14 w-1.5 rounded-t-sm bg-gradient-to-r from-[#4b4743] via-[#868079] to-[#2a2725] shadow" />
+                    <div className="-ml-0.5 h-[3px] w-3.5 rounded-r-sm bg-[#2d2a27]" />
+                  </div>
+                </div>
 
-                      {/* Foil top double bands */}
-                      <div className="w-[76%] space-y-[2px]">
-                        <div className="h-px bg-[#ebd09a]/75" />
-                        <div className="h-px bg-[#ebd09a]/55" />
-                      </div>
+                {/* Shelf Board (top trapezoid + front wood grain + wall brackets) */}
+                <div className="relative w-full min-w-[340px] sm:min-w-[500px]">
+                  <div
+                    style={{ background: currentBoard.top }}
+                    className="mx-1 h-2 [clip-path:polygon(1%_0,99%_0,100%_100%,0_100%)]"
+                  />
+                  <div
+                    style={{
+                      background: currentBoard.front,
+                      borderTop: `1px solid ${currentBoard.edge}`
+                    }}
+                    className="h-3.5 w-full rounded-[2px] border-b border-black/60 shadow-[0_8px_18px_rgba(0,0,0,0.42)]"
+                  />
 
-                      {/* Vertical Spine Title */}
-                      <div
-                        style={{ writingMode: 'vertical-rl' }}
-                        className="my-1 max-h-[118px] overflow-hidden whitespace-nowrap text-ellipsis font-serif text-[11.5px] font-semibold tracking-[0.04em] text-[#f5e7c6] drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]"
-                      >
-                        {book.title}
-                      </div>
+                  {currentBoard.brackets && (
+                    <>
+                      <div className="absolute left-[14%] top-full h-4 w-1.5 bg-gradient-to-r from-[#1d1b19] via-[#544e48] to-[#1a1816]" />
+                      <div className="absolute right-[14%] top-full h-4 w-1.5 bg-gradient-to-r from-[#1d1b19] via-[#544e48] to-[#1a1816]" />
+                    </>
+                  )}
 
-                      {/* Bottom ornament or Done checkmark */}
-                      <div className="flex w-full flex-col items-center gap-1.5">
-                        {book.status === 'done' ? (
-                          <span className="text-[10px] font-bold text-[#ebd09a]">✓</span>
-                        ) : (
-                          <span className="h-1.5 w-1.5 rotate-45 bg-[#e0bd79]/85" />
-                        )}
-                        <div className="w-[76%] space-y-[2px]">
-                          <div className="h-px bg-[#ebd09a]/55" />
-                          <div className="h-px bg-[#ebd09a]/75" />
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    /* Pulled-Out 3D Turned Book (foreshortered spine + front cover facing user) */
-                    <div
-                      style={{ height: `${sh}px` }}
-                      className="flex -translate-y-3 items-stretch drop-shadow-[0_14px_18px_rgba(0,0,0,0.48)] transition-all duration-300"
-                    >
-                      {/* Foreshortened angled spine */}
-                      <div
-                        style={{
-                          width: '12px',
-                          background: `linear-gradient(90deg, rgba(0,0,0,0.58), rgba(0,0,0,0.22)), ${book.color}`
-                        }}
-                        className="shrink-0 rounded-l-[2px] border-y border-l border-black/50 [transform:skewY(5deg)]"
-                      />
-                      {/* Front Cover */}
-                      <div
-                        style={{
-                          width: `${coverW}px`,
-                          background: book.coverBg
-                        }}
-                        className="relative flex flex-col justify-between overflow-hidden rounded-r-[3px] border border-black/35 p-3 text-left"
-                      >
-                        {/* Hinge crease & glossy sweep */}
-                        <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/30 via-white/15 to-transparent" />
+                  {/* Subtle glass reflection */}
+                  {currentBoard.reflect && (
+                    <div className="pointer-events-none mx-auto mt-0.5 flex justify-center gap-[3px] px-7 opacity-25 blur-[0.6px]">
+                      {rowBooks.map((book) => (
                         <div
-                          style={{ backgroundColor: book.coverAccent }}
-                          className="h-1 w-9 rounded-full opacity-80"
+                          key={`ref-${book.id}`}
+                          style={{
+                            width: `${
+                              hoveredId === book.id
+                                ? Math.round(spineHeight(book.pages, 0) * 0.72) + 14
+                                : spineWidth(book.pages)
+                            }px`,
+                            background: `linear-gradient(180deg, ${book.color}, transparent)`
+                          }}
+                          className="h-8 rounded-b-sm transition-all duration-300"
                         />
-                        <div>
-                          <div
-                            style={{ color: isDarkCover ? '#fff9ed' : '#1e2430' }}
-                            className="font-serif text-[13px] font-bold leading-snug"
-                          >
-                            {book.title}
-                          </div>
-                          <div
-                            style={{ color: isDarkCover ? 'rgba(255,248,235,0.72)' : 'rgba(30,36,48,0.65)' }}
-                            className="mt-1 text-[10px] leading-tight"
-                          >
-                            {book.subtitle}
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span
-                            style={{ color: isDarkCover ? 'rgba(255,248,235,0.65)' : 'rgba(30,36,48,0.58)' }}
-                            className="truncate text-[9.5px]"
-                          >
-                            {book.author}
-                          </span>
-                          <BookOpen
-                            className="h-3 w-3 shrink-0 opacity-60"
-                            style={{ color: book.coverAccent }}
-                          />
-                        </div>
-                      </div>
+                      ))}
                     </div>
                   )}
                 </div>
-              );
-            })}
-
-            {/* Ghost placeholder spine while importing */}
-            {ghostTitle && (
-              <div className="flex h-[168px] w-[34px] animate-pulse items-center justify-center rounded-[2.5px] border border-dashed border-white/75 bg-white/20 px-1">
-                <span
-                  style={{ writingMode: 'vertical-rl' }}
-                  className="max-h-[132px] overflow-hidden text-[11px] font-semibold text-white"
-                >
-                  {ghostTitle}
-                </span>
               </div>
-            )}
-
-            {/* Iron Bookend at end of row */}
-            <div className="ml-1 flex items-end">
-              <div className="h-14 w-1.5 rounded-t-sm bg-gradient-to-r from-[#4b4743] via-[#868079] to-[#2a2725] shadow" />
-              <div className="-ml-0.5 h-[3px] w-3.5 rounded-r-sm bg-[#2d2a27]" />
-            </div>
-          </div>
-
-          {/* Shelf Board (top trapezoid + front wood grain + wall brackets) */}
-          <div className="relative w-full min-w-[340px] sm:min-w-[500px]">
-            <div
-              style={{ background: currentBoard.top }}
-              className="mx-1 h-2 [clip-path:polygon(1%_0,99%_0,100%_100%,0_100%)]"
-            />
-            <div
-              style={{
-                background: currentBoard.front,
-                borderTop: `1px solid ${currentBoard.edge}`
-              }}
-              className="h-3.5 w-full rounded-[2px] border-b border-black/60 shadow-[0_8px_18px_rgba(0,0,0,0.42)]"
-            />
-
-            {currentBoard.brackets && (
-              <>
-                <div className="absolute left-[14%] top-full h-4 w-1.5 bg-gradient-to-r from-[#1d1b19] via-[#544e48] to-[#1a1816]" />
-                <div className="absolute right-[14%] top-full h-4 w-1.5 bg-gradient-to-r from-[#1d1b19] via-[#544e48] to-[#1a1816]" />
-              </>
-            )}
-
-            {/* Subtle glass reflection */}
-            {currentBoard.reflect && (
-              <div className="pointer-events-none mx-auto mt-0.5 flex justify-center gap-[3px] px-7 opacity-25 blur-[0.6px]">
-                {books.map((book) => (
-                  <div
-                    key={`ref-${book.id}`}
-                    style={{
-                      width: `${hoveredId === book.id ? Math.round(spineHeight(book.pages, 0) * 0.72) + 14 : spineWidth(book.pages)}px`,
-                      background: `linear-gradient(180deg, ${book.color}, transparent)`
-                    }}
-                    className="h-8 rounded-b-sm transition-all duration-300"
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
     </div>
