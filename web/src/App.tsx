@@ -144,10 +144,10 @@ export const App: React.FC = () => {
 
   return (
     <div className="mc-study-stage min-h-screen text-[#f6ecd9]">
-      {/* Sticky Top Oak-Beam Navigation */}
+      {/* Sticky Top Oak-Beam Navigation — Wide & Evenly Distributed */}
       <header className="sticky top-3 z-50 px-3 sm:px-6">
-        <div className="mc-spruce-panel mx-auto flex max-w-5xl items-center justify-between px-4 py-2.5">
-          <a href="#" className="flex items-center gap-2.5">
+        <div className="mc-spruce-panel mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-2.5 sm:px-7">
+          <a href="#" className="flex shrink-0 items-center gap-2.5">
             <PixelBookshelfIcon className="h-7 w-7 shrink-0" />
             <div className="leading-tight">
               <span className="font-pixel text-[15px] font-bold tracking-wide text-[#ffe7b3]">
@@ -157,7 +157,7 @@ export const App: React.FC = () => {
             </div>
           </a>
 
-          <nav className="hidden items-center gap-6 text-[13.5px] font-semibold text-[#e6d3b5] md:flex">
+          <nav className="hidden flex-1 items-center justify-evenly text-[13.5px] font-semibold text-[#e6d3b5] md:flex">
             <a href="#studio" className="transition hover:text-[#ffd479]">
               在线试玩
             </a>
@@ -186,7 +186,7 @@ export const App: React.FC = () => {
 
           <a
             href={DOWNLOAD_ZIP_URL}
-            className="mc-btn mc-btn-emerald px-3.5 py-1.5 text-xs sm:text-[13px]"
+            className="mc-btn mc-btn-emerald shrink-0 px-4 py-1.5 text-xs sm:text-[13px]"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" />
             下载 v0.2.0
