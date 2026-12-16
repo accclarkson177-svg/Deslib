@@ -28,6 +28,10 @@ class Library(QObject):
         self.settings = Settings()
         self.load()
 
+    @property
+    def _backup_file(self) -> Path:
+        return self.paths.cache / "library.backup.json"
+
     # ------------------------------------------------------------------ io
     def load(self) -> None:
         self._books.clear()
@@ -45,6 +49,31 @@ class Library(QObject):
                 continue
             if self.pdf_path(book).is_file():
                 self._books[book.id] = book
+
+        # Upgrade safety: if extracting a new release zip overwrote library.json with an
+        # empty template while books/*.pdf and .deslib/library.backup.json still exist,
+        # restore the user's saved books, reading statuses, and shelf preferences.
+        if not self._books and not raw.get("books") and self._backup_file.is_file():
+            try:
+                backup = json.loads(self._backup_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                backup = {}
+            if isinstance(backup, dict) and backup.get("books"):
+                restored = 0
+                for item in backup.get("books", []):
+                    try:
+                        book = Book.from_dict(item)
+                    except TypeError:
+                        continue
+                    if self.pdf_path(book).is_file():
+                        self._books[book.id] = book
+                        restored += 1
+                if restored:
+                    self.settings = Settings.from_dict(backup.get("settings"))
+                    self._renumber()
+                    self.save()
+                    return
+
         self._renumber()
 
     def save(self) -> None:
@@ -55,9 +84,16 @@ class Library(QObject):
             "settings": self.settings.to_dict(),
             "books": [b.to_dict() for b in self.books()],
         }
+        serialized = json.dumps(data, ensure_ascii=False, indent=1)
         tmp = self.paths.library_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.write_text(serialized, encoding="utf-8")
         os.replace(tmp, self.paths.library_file)
+        try:
+            btmp = self._backup_file.with_suffix(".tmp")
+            btmp.write_text(serialized, encoding="utf-8")
+            os.replace(btmp, self._backup_file)
+        except OSError:
+            pass
 
     # ------------------------------------------------------------- queries
     def books(self) -> list[Book]:

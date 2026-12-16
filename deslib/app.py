@@ -16,6 +16,7 @@ from .paths import DataPaths, legacy_books_dir
 from .ui.icon import app_icon
 from .ui.theme import ui_font
 from .ui.window import LibraryWindow, styled_menu
+from .updater import UpdateChecker
 
 
 def _instance_name() -> str:
@@ -45,7 +46,10 @@ class DeslibApp:
         self.library = Library(self.paths)
         self.settings = self.library.settings
         self.importer = ImportManager(self.library)
-        self.window = LibraryWindow(self.library, self.importer, self.settings, self.save_settings)
+        self.updater = UpdateChecker(self.settings, self.save_settings)
+        self.window = LibraryWindow(
+            self.library, self.importer, self.settings, self.save_settings, self.updater
+        )
         self.window.setWindowIcon(app_icon())
 
         self.server = QLocalServer()
@@ -59,6 +63,7 @@ class DeslibApp:
             self.save_settings()
         self._sync_folder_and_cache()
         self._migrate_legacy()
+        self.updater.start_background_schedule()
 
     def save_settings(self) -> None:
         try:
@@ -77,6 +82,9 @@ class DeslibApp:
         menu = styled_menu()
         menu.addAction("显示书架").triggered.connect(self.window.bring_to_front)
         menu.addAction("添加 PDF…").triggered.connect(self.window.add_files_dialog)
+        menu.addAction(f"检查更新（v{__version__}）").triggered.connect(
+            lambda: self.updater.check(manual=True)
+        )
         menu.addSeparator()
         menu.addAction("退出").triggered.connect(self.app.quit)
         tray.setContextMenu(menu)
@@ -128,6 +136,7 @@ class DeslibApp:
     def _shutdown(self) -> None:
         self.window.flush_pending()
         self.importer.wait()
+        self.updater.wait()
         self.save_settings()
         if self.tray is not None:
             self.tray.hide()

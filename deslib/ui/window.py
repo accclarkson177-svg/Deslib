@@ -10,11 +10,12 @@ from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QCloseEvent, QDesktopServices, QFont
 from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QVBoxLayout, QWidget
 
-from .. import APP_DISPLAY_NAME, autostart
+from .. import APP_DISPLAY_NAME, __version__, autostart
 from ..importer import ImportManager
 from ..library import Library
 from ..models import Book, Status
 from ..settings import Settings
+from ..updater import WEBSITE_URL, UpdateChecker, UpdateInfo
 from .info_card import InfoCard
 from .shelf import ShelfView
 from .theme import DIALOG_QSS, MATERIALS, MENU_QSS, ui_font
@@ -33,12 +34,14 @@ def styled_menu(parent: QWidget | None = None, title: str = "") -> QMenu:
 
 class LibraryWindow(QWidget):
     def __init__(self, library: Library, importer: ImportManager, settings: Settings,
-                 save_settings) -> None:
+                 save_settings, updater: UpdateChecker | None = None) -> None:
         super().__init__()
         self.library = library
         self.importer = importer
         self.settings = settings
         self._save_settings = save_settings
+        self.updater = updater
+        self._latest_update: UpdateInfo | None = None
         self._pending_removals: list[Book] = []
 
         self.setWindowTitle(APP_DISPLAY_NAME)
@@ -66,6 +69,7 @@ class LibraryWindow(QWidget):
         self.shelf.shelfWidthChanged.connect(self._on_shelf_width)
         self.shelf.windowMoved.connect(self._remember_position)
         self.shelf.hoverChanged.connect(self._on_hover)
+        self.shelf.updateBadgeClicked.connect(self._open_update_page)
 
         self.library.changed.connect(lambda: self.shelf.sync(self.library.books()))
         self.library.bookUpdated.connect(self._on_book_updated)
@@ -73,6 +77,11 @@ class LibraryWindow(QWidget):
         self.importer.finished.connect(self._on_import_finished)
         self.importer.failed.connect(self._on_import_failed)
         self.importer.duplicate.connect(self._on_duplicate)
+
+        if self.updater is not None:
+            self.updater.updateAvailable.connect(self._on_update_available)
+            self.updater.upToDate.connect(self._on_up_to_date)
+            self.updater.checkFailed.connect(self._on_update_failed)
 
         self.shelf.sync(self.library.books(), animate_new=False)
         self._fit_to_shelf(self.shelf.sizeHint(), initial=True)
@@ -105,7 +114,8 @@ class LibraryWindow(QWidget):
                 if screen.availableGeometry().intersects(target):
                     return target.topLeft()
         screen = QApplication.primaryScreen().availableGeometry()
-        return QPoint(screen.center().x() - size.width() // 2, screen.bottom() - size.height() - 90)
+        visible_w = round(self.shelf._board_left() + self.shelf._board_width() + 12)
+        return QPoint(screen.center().x() - visible_w // 2, screen.bottom() - size.height() - 90)
 
     def _remember_position(self) -> None:
         geo = self.geometry()
@@ -118,7 +128,8 @@ class LibraryWindow(QWidget):
         self._save_settings()
 
     def anchor_rect(self) -> QRect:
-        return QRect(self.mapToGlobal(QPoint(0, 0)), self.size())
+        board_w = round(self.shelf._board_left() + self.shelf._board_width())
+        return QRect(self.mapToGlobal(QPoint(0, 0)), QSize(max(120, board_w), self.height()))
 
     def bring_to_front(self) -> None:
         self.show()
@@ -253,6 +264,35 @@ class LibraryWindow(QWidget):
         name = _short(book.title) if book else "这本书"
         self.toast.show_message(f"《{name}》已经在书架上了", self.anchor_rect(), "warn")
 
+    def _on_update_available(self, info: UpdateInfo, _manual: bool) -> None:
+        self._latest_update = info
+        self.shelf.set_update_version(info.version)
+        self.toast.show_message(
+            f"发现新版本 v{info.version}",
+            self.anchor_rect(),
+            "info",
+            action_text="前往更新",
+            action=self._open_update_page,
+            duration=10000,
+        )
+
+    def _on_up_to_date(self, current: str) -> None:
+        self.toast.show_message(f"当前已是最新版本 v{current}", self.anchor_rect(), "info")
+
+    def _on_update_failed(self, _reason: str) -> None:
+        self.toast.show_message("暂时无法连接更新服务，请稍后再试", self.anchor_rect(), "warn")
+
+    def _open_update_page(self) -> None:
+        url = WEBSITE_URL
+        if self._latest_update is not None and self._latest_update.html_url:
+            url = self._latest_update.html_url
+        QDesktopServices.openUrl(QUrl(url))
+
+    def _skip_update(self, version: str) -> None:
+        self.settings.skipped_version = version
+        self.shelf.set_update_version("")
+        self._save_settings()
+
     # ================================================================ menus
     def _show_menu(self, book_id: str, global_pos: QPoint) -> None:
         self.card.dismiss()
@@ -303,6 +343,24 @@ class LibraryWindow(QWidget):
         menu.addAction("移出书架").triggered.connect(lambda: self.remove_book(book))
 
     def _fill_shelf_menu(self, menu: QMenu) -> None:
+        if self._latest_update is not None:
+            upd_menu = styled_menu(menu, f"✦ 发现新版本 v{self._latest_update.version}")
+            upd_menu.addAction("查看更新说明与下载 (GitHub Release)").triggered.connect(
+                lambda: QDesktopServices.openUrl(QUrl(self._latest_update.html_url))
+            )
+            upd_menu.addAction("直接下载新版压缩包 (.zip)").triggered.connect(
+                lambda: QDesktopServices.openUrl(QUrl(self._latest_update.download_url))
+            )
+            upd_menu.addAction("打开 Deslib 宣传官网").triggered.connect(
+                lambda: QDesktopServices.openUrl(QUrl(WEBSITE_URL))
+            )
+            upd_menu.addSeparator()
+            upd_menu.addAction(f"忽略 v{self._latest_update.version} 提醒").triggered.connect(
+                lambda: self._skip_update(self._latest_update.version)
+            )
+            menu.addMenu(upd_menu)
+            menu.addSeparator()
+
         menu.addAction("添加 PDF…").triggered.connect(self.add_files_dialog)
 
         sort_menu = styled_menu(menu, "整理书架")
@@ -347,6 +405,10 @@ class LibraryWindow(QWidget):
 
         menu.addAction("打开书库文件夹").triggered.connect(
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.library.paths.root))))
+        if self.updater is not None:
+            menu.addAction(f"检查更新（当前 v{__version__}）").triggered.connect(
+                lambda: self.updater.check(manual=True)
+            )
         menu.addSeparator()
         menu.addAction("退出").triggered.connect(QApplication.instance().quit)
 

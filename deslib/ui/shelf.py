@@ -22,6 +22,7 @@ from PyQt6.QtGui import (
     QDragMoveEvent,
     QDropEvent,
     QFont,
+    QFontMetrics,
     QImage,
     QLinearGradient,
     QMouseEvent,
@@ -104,6 +105,7 @@ class ShelfView(QWidget):
     windowMoved = pyqtSignal()
     hoverChanged = pyqtSignal(str, QRect)               # book id ("" = none), global rect
     sizeChanged = pyqtSignal(QSize)
+    updateBadgeClicked = pyqtSignal()
 
     def __init__(self, cover_resolver, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -116,7 +118,9 @@ class ShelfView(QWidget):
         self.material: ShelfMaterial = MATERIALS["walnut"]
         self.fixed_width = 0                       # user chosen inner width (0 = auto)
         self.locked = False
+        self.update_version = ""                   # non-empty when a newer GitHub release exists
         self._inner_width = 380.0
+        self._right_air = 120.0
         self._rows = 1
         self._board_cache: dict[tuple, QPixmap] = {}
 
@@ -187,11 +191,20 @@ class ShelfView(QWidget):
         self.relayout()
 
     # ============================================================== layout
+    BOOKEND_ROOM = 16.0
+
     def _reserve(self) -> float:
+        """Extra horizontal room needed when the widest book swings its cover out."""
+
         real = [i for i in self.items if not i.ghost]
         if not real:
             return 0.0
-        return max(i.max_width - i.size.thickness for i in real) + 18
+        return max(i.max_width - i.size.thickness for i in real) + 18.0
+
+    def set_update_version(self, version: str) -> None:
+        if version != self.update_version:
+            self.update_version = version
+            self.update()
 
     def relayout(self) -> None:
         reserve = self._reserve()
@@ -199,14 +212,20 @@ class ShelfView(QWidget):
         screen_w = screen.availableGeometry().width() if screen else 1600
         rest_widths = [i.size.thickness for i in self.items]
         content = sum(rest_widths) + GAP * max(0, len(rest_widths) - 1)
+        widest_spine = max(rest_widths, default=40.0)
 
         if not self.items:
-            inner = 420.0
+            inner = 380.0
         elif self.fixed_width:
-            inner = max(260.0, min(float(self.fixed_width), screen_w - 2 * (MARGIN + PAD)))
+            min_inner = max(96.0, widest_spine + self.BOOKEND_ROOM)
+            max_inner = max(min_inner, screen_w - 2 * (MARGIN + PAD) - reserve)
+            inner = max(min_inner, min(float(self.fixed_width), max_inner))
         else:
-            inner = min(max(content + reserve, 300.0), screen_w * 0.55)
-        capacity = max(60.0, inner - reserve) + 0.5
+            max_auto = max(300.0, min(screen_w * 0.72, screen_w - 2 * (MARGIN + PAD) - reserve))
+            inner = min(max(content + self.BOOKEND_ROOM + 24.0, 220.0), max_auto)
+
+        # Books wrap ONLY when resting spines + bookend actually fill the wooden plank.
+        capacity = max(widest_spine, inner - self.BOOKEND_ROOM) + 0.5
 
         row, used = 0, 0.0
         for item in self.items:
@@ -216,9 +235,14 @@ class ShelfView(QWidget):
             used += (GAP if used > 0 else 0) + item.size.thickness
             item.row = row
         rows = row + 1
+        right_air = max(float(MARGIN), round(reserve))
 
-        changed = (rows != self._rows) or abs(inner - self._inner_width) > 0.5
-        self._inner_width, self._rows = inner, rows
+        changed = (
+            (rows != self._rows)
+            or abs(inner - self._inner_width) > 0.5
+            or abs(right_air - self._right_air) > 0.5
+        )
+        self._inner_width, self._rows, self._right_air = inner, rows, right_air
         if changed:
             self._board_cache.clear()
             self.updateGeometry()
@@ -226,7 +250,7 @@ class ShelfView(QWidget):
         self._kick()
 
     def sizeHint(self) -> QSize:
-        width = round(self._inner_width + 2 * PAD + 2 * MARGIN)
+        width = round(MARGIN + self._board_width() + self._right_air)
         height = round(self._rows * ROW_HEIGHT + MARGIN)
         return QSize(width, height)
 
@@ -268,14 +292,28 @@ class ShelfView(QWidget):
                 item.appear = min(1.0, item.appear + dt * 2.6)
                 settled = False
 
-        # target positions follow the *current* pull so spreading matches the turn
+        # target positions follow the *current* pull so spreading matches the turn;
+        # when a full plank overflows during hover, nudge slightly into the left pad
+        # so neighbouring spines stay standing on the wood while the cover swings right.
         cursor: dict[int, float] = {}
-        for item in self.items:
-            left = cursor.get(item.row, self._board_left() + PAD)
-            item.tx = left
-            item.tbase = self._base(item.row)
-            width = item.size.thickness if item is self._drag_item else item.width_at(item.pull)
-            cursor[item.row] = left + width + GAP
+        for row in range(self._rows):
+            row_items = [i for i in self.items if i.row == row]
+            if not row_items:
+                continue
+            widths = [
+                i.size.thickness if i is self._drag_item else i.width_at(i.pull)
+                for i in row_items
+            ]
+            total_w = sum(widths) + GAP * max(0, len(widths) - 1)
+            overflow = max(0.0, total_w - (self._inner_width - 4.0))
+            nudge = min(PAD - 6.0, overflow * 0.55)
+            left = self._board_left() + PAD - nudge
+            base = self._base(row)
+            for item, width in zip(row_items, widths):
+                item.tx = left
+                item.tbase = base
+                left += width + GAP
+            cursor[row] = left
         self._row_ends = cursor
 
         for item in self.items:
@@ -343,18 +381,31 @@ class ShelfView(QWidget):
                 return item
         return None
 
-    def _grip_rect(self) -> QRectF:
+    def _grip_rect(self, row: int = 0) -> QRectF:
+        right = self._board_left() + self._board_width()
+        base = self._base(row)
+        return QRectF(right - 16, base - 4, 22, BOARD_TOP + BOARD_FRONT + 8)
+
+    def _in_any_grip(self, pos: QPointF) -> bool:
+        return any(self._grip_rect(r).contains(pos) for r in range(self._rows))
+
+    def _update_badge_rect(self) -> QRectF:
+        if not self.update_version:
+            return QRectF()
+        label = f"✦ 新版 v{self.update_version}"
+        fm = QFontMetrics(ui_font(11, QFont.Weight.Bold))
+        w = max(84.0, fm.horizontalAdvance(label) + 20.0)
         right = self._board_left() + self._board_width()
         base = self._base(0)
-        return QRectF(right - 16, base - 4, 22, BOARD_TOP + BOARD_FRONT + 8)
+        return QRectF(right - w - 4, base + BOARD_TOP + BOARD_FRONT + 4, w, 22.0)
 
     # ================================================================ paint
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform
                          | QPainter.RenderHint.TextAntialiasing)
-        # Near-invisible fill: keeps the whole shelf clickable on layered windows.
-        p.fillRect(self.rect(), QColor(0, 0, 0, 1))
+        # Near-invisible fill ONLY over the plank column so transparent air to the right stays click-through.
+        p.fillRect(QRectF(self._board_left(), 0, self._board_width(), self.height()), QColor(0, 0, 0, 1))
         dpr = self.devicePixelRatioF()
 
         for row in range(self._rows):
@@ -378,6 +429,8 @@ class ShelfView(QWidget):
             self._paint_drop_overlay(p)
         if self.underMouse() and not self.locked and self.items:
             self._paint_grip(p)
+        if self.update_version:
+            self._paint_update_badge(p)
         p.end()
 
     # -- board ----------------------------------------------------------------
@@ -482,12 +535,28 @@ class ShelfView(QWidget):
 
     def _paint_grip(self, p: QPainter) -> None:
         cx = self._board_left() + self._board_width() - 9
-        cy = self._base(0) - 4 + BOARD_TOP + BOARD_FRONT / 2
         p.save()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(255, 255, 255, 160))
-        for dy in (-3.5, 0, 3.5):
-            p.drawEllipse(QPointF(cx, cy + dy), 1.1, 1.1)
+        p.setBrush(QColor(255, 255, 255, 165))
+        for row in range(self._rows):
+            cy = self._base(row) - 4 + BOARD_TOP + BOARD_FRONT / 2
+            for dy in (-3.5, 0, 3.5):
+                p.drawEllipse(QPointF(cx, cy + dy), 1.1, 1.1)
+        p.restore()
+
+    def _paint_update_badge(self, p: QPainter) -> None:
+        rect = self._update_badge_rect()
+        if rect.isEmpty():
+            return
+        p.save()
+        path = QPainterPath()
+        path.addRoundedRect(rect, 11, 11)
+        p.fillPath(path, QColor(34, 28, 22, 232))
+        p.setPen(QPen(QColor(247, 201, 92, 185), 1.1))
+        p.drawPath(path)
+        p.setFont(ui_font(11, QFont.Weight.Bold))
+        p.setPen(QColor(255, 222, 140))
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"✦ 新版 v{self.update_version}")
         p.restore()
 
     def _paint_bookend(self, p: QPainter, row: int) -> None:
@@ -761,7 +830,10 @@ class ShelfView(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         pos = event.position()
-        if self.items and not self.locked and self._grip_rect().contains(pos):
+        if self.update_version and self._update_badge_rect().contains(pos):
+            self.updateBadgeClicked.emit()
+            return
+        if self.items and not self.locked and self._in_any_grip(pos):
             self._resizing = True
             return
         item = self.item_at(pos)
@@ -776,7 +848,7 @@ class ShelfView(QWidget):
         pos = event.position()
         if self._resizing:
             inner = pos.x() - self._board_left() - 2 * PAD + 6
-            self.fixed_width = int(max(260, inner))
+            self.fixed_width = int(max(96, inner))
             self.relayout()
             return
         if self._window_drag is not None and event.buttons() & Qt.MouseButton.LeftButton:
@@ -793,7 +865,9 @@ class ShelfView(QWidget):
         item = self.item_at(pos)
         self._set_hover(item.key if item is not None and not item.ghost else None)
         cursor = Qt.CursorShape.PointingHandCursor if item is not None else Qt.CursorShape.ArrowCursor
-        if self.items and not self.locked and self._grip_rect().contains(pos):
+        if self.update_version and self._update_badge_rect().contains(pos):
+            cursor = Qt.CursorShape.PointingHandCursor
+        elif self.items and not self.locked and self._in_any_grip(pos):
             cursor = Qt.CursorShape.SizeHorCursor
         self.setCursor(cursor)
 
@@ -814,6 +888,12 @@ class ShelfView(QWidget):
         self._press_key = None
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and not self.locked and self._in_any_grip(event.position()):
+            self._resizing = False
+            self.fixed_width = 0
+            self.relayout()
+            self.shelfWidthChanged.emit(0)
+            return
         item = self.item_at(event.position())
         if item is not None and not item.ghost and event.button() == Qt.MouseButton.LeftButton:
             self._press_key = None

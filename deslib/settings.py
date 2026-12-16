@@ -14,6 +14,8 @@ class Settings:
     stay_on_bottom: bool = True
     locked: bool = False
     legacy_migrated: bool = False
+    last_update_check: float = 0.0
+    skipped_version: str = ""
 
     @classmethod
     def from_dict(cls, data: dict | None) -> "Settings":

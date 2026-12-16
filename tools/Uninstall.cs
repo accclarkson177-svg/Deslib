@@ -14,7 +14,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Deslib Uninstaller")]
 [assembly: AssemblyDescription("桌面图书馆 (Deslib) 卸载程序")]
 [assembly: AssemblyProduct("Deslib")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
 
 namespace DeslibUninstall
 {

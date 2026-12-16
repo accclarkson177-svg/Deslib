@@ -43,7 +43,7 @@ const CHEST_ITEMS: ChestItem[] = [
     summary:
       '内置完整 PyQt6 自绘 3D 渲染引擎与 PyMuPDF 封面解析器，无需安装 Python 或任何运行库，解压双击即可摆上桌面。',
     bullets: [
-      '单实例保护 + 系统托盘常驻，按 Win+D 后随时从托盘一键唤回',
+      '单实例保护 + 系统托盘常驻，内置 GitHub 新版本静默检测与一键更新提醒',
       '拖入的 PDF 自动复制进同级 books/ 文件夹，原文件移动或删除也不丢书',
       '渲染好的高清封面与运行日志收纳在隐藏的 .deslib/ 缓存目录，保持目录清爽'
     ]
@@ -144,7 +144,7 @@ export const App: React.FC = () => {
             className="mc-btn mc-btn-emerald shrink-0 px-4 py-1.5 text-xs sm:text-[13px]"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" />
-            下载 v0.2.0
+            下载 v0.2.1
           </a>
         </div>
       </header>
@@ -185,7 +185,7 @@ export const App: React.FC = () => {
             className="mc-btn mc-btn-emerald px-6 py-3.5 text-[15px]"
           >
             <ArrowDownToLine className="h-4 w-4" />
-            下载 Windows 便携版 v0.2.0 (.zip)
+            下载 Windows 便携版 v0.2.1 (.zip)
           </a>
 
           <a
@@ -290,7 +290,7 @@ export const App: React.FC = () => {
           <div className="mc-oak-panel p-4 sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-pixel text-xs font-bold text-[#2b1a0c]">
-                📦 Deslib-v0.2.0-windows-x64.zip
+                📦 Deslib-v0.2.1-windows-x64.zip
               </span>
               <span className="text-xs font-bold text-[#3d2612]">点击槽位查看详情</span>
             </div>
@@ -408,7 +408,7 @@ export const App: React.FC = () => {
                 className="mc-btn mc-btn-emerald px-7 py-3.5 text-[15px]"
               >
                 <ArrowDownToLine className="h-4 w-4" />
-                立即下载 Deslib v0.2.0 (.zip)
+                立即下载 Deslib v0.2.1 (.zip)
               </a>
               <a
                 href={RELEASES_URL}

@@ -3,12 +3,12 @@
 > **把“待读”的 PDF 变成 Windows 桌面上一排立着的木架藏书**。拖入本地 PDF 即自动提取高清封面主色与页数厚度生成立体书脊；鼠标拂过时像翻唱片柜一样 **3D 抽出并翻转出封面**，停留浮现章节目录与阅读状态。
 
 - **在线官网与交互试玩**：https://acxikaly.top/Deslib/
-- **最新版本下载**：[Deslib v0.2.0 Windows 便携版 (.zip)](https://github.com/accclarkson177-svg/Deslib/releases/latest/download/Deslib-windows-x64.zip)
+- **最新版本下载**：[Deslib v0.2.1 Windows 便携版 (.zip)](https://github.com/accclarkson177-svg/Deslib/releases/latest/download/Deslib-windows-x64.zip)
 - **开源协议**：MIT License
 
 ---
 
-## ✨ 核心特性（v0.2.0）
+## ✨ 核心特性（v0.2.1）
 
 1. **书脊即书，还原实体质感**
    - 自动跳过纯白扉页寻找真封面，提取主色调染成布面书脊；
@@ -58,7 +58,7 @@ Deslib/
 python -m pip install -r requirements.txt
 python main.py
 
-# 一键编译三件套发行包（输出 dist\Deslib-v0.2.0-windows-x64.zip）
+# 一键编译三件套发行包（输出 dist\Deslib-v0.2.1-windows-x64.zip）
 .\build.ps1
 ```
 
