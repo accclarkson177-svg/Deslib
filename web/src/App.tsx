@@ -25,46 +25,6 @@ const RELEASES_URL = 'https://github.com/accclarkson177-svg/Deslib/releases';
 const DOWNLOAD_ZIP_URL =
   'https://github.com/accclarkson177-svg/Deslib/releases/latest/download/Deslib-windows-x64.zip';
 
-interface CaptureTab {
-  id: string;
-  label: string;
-  caption: string;
-  file: string;
-}
-
-const CAPTURES: CaptureTab[] = [
-  {
-    id: 'walnut',
-    label: '胡桃木 · 3D 抽书',
-    caption: '鼠标划过任意书脊，书本向上抬起并绕折边 80° 翻转露出真封面，左右邻居平滑让开，上方浮现章节目录卡片。',
-    file: 'screenshots/03_full_hover.png'
-  },
-  {
-    id: 'oak',
-    label: '白橡木 · 浅色壁纸',
-    caption: '清爽浅色壁纸下搭配温润白橡木隔板；1170 页的《建筑模式语言》拥有肉眼可见的厚重书脊与红色在读书签。',
-    file: 'screenshots/04_oak_light.png'
-  },
-  {
-    id: 'glass',
-    label: '玻璃隔板 · 桌面倒影',
-    caption: '偏爱现代通透感？一键切换玻璃材质，书脊与翻转出的封面会在隔板下方投出柔和渐隐的实时倒影。',
-    file: 'screenshots/05_glass.png'
-  },
-  {
-    id: 'rows',
-    label: '多层隔板 · 导入占位',
-    caption: '拖动木板右端即可自由伸缩书架宽度，藏书多了自动换到下一层；后台导入大体积 PDF 时先浮现微光虚线占位书。',
-    file: 'screenshots/07_rows_ghost.png'
-  },
-  {
-    id: 'empty',
-    label: '初次启动 · 空架引导',
-    caption: '首次打开只有一块干净的木质隔板与虚线书影，没有任何常驻横幅噪音，把 PDF 拖上去即刻开张。',
-    file: 'screenshots/06_empty.png'
-  }
-];
-
 interface ChestItem {
   key: 'exe' | 'json' | 'uninstall';
   name: string;
@@ -136,10 +96,8 @@ const SAMPLE_JSON = `{
 }`;
 
 export const App: React.FC = () => {
-  const [activeCapture, setActiveCapture] = useState<string>('walnut');
   const [activeSlot, setActiveSlot] = useState<ChestItem['key']>('exe');
 
-  const currentCapture = CAPTURES.find((c) => c.id === activeCapture) ?? CAPTURES[0];
   const currentChest = CHEST_ITEMS.find((c) => c.key === activeSlot) ?? CHEST_ITEMS[0];
 
   return (
@@ -160,9 +118,6 @@ export const App: React.FC = () => {
           <nav className="hidden flex-1 items-center justify-evenly text-[13.5px] font-semibold text-[#e6d3b5] md:flex">
             <a href="#studio" className="transition hover:text-[#ffd479]">
               在线试玩
-            </a>
-            <a href="#captures" className="transition hover:text-[#ffd479]">
-              实机画廊
             </a>
             <a href="#features" className="transition hover:text-[#ffd479]">
               藏书细节
@@ -254,63 +209,6 @@ export const App: React.FC = () => {
 
       {/* Repeating Pixel Bookshelf Divider */}
       <div className="mc-bookshelf-strip" aria-hidden="true" />
-
-      {/* Real Windows Desktop Screenshots Gallery */}
-      <section id="captures" className="py-16 sm:py-20">
-        <div className="mx-auto max-w-5xl px-5">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="font-pixel text-xs font-bold uppercase tracking-widest text-[#f7c95c]">
-                Real Desktop Captures
-              </p>
-              <h2 className="mt-2 font-serif text-3xl font-bold text-[#fff4e0] sm:text-4xl">
-                Windows 桌面实机渲染画廊
-              </h2>
-            </div>
-            <p className="max-w-md text-sm text-[#cfb99a]">
-              以下均为 PyQt6 桌面客户端在透明无边框模式下的真实画面——精致抗锯齿书脊、烫金压线与木纹隔板。
-            </p>
-          </div>
-
-          {/* Tab selector */}
-          <div className="mb-4 flex flex-wrap gap-2">
-            {CAPTURES.map((tab) => {
-              const active = tab.id === activeCapture;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveCapture(tab.id)}
-                  className={`mc-btn px-3.5 py-2 text-xs sm:text-[13px] ${
-                    active ? 'mc-btn-oak font-bold' : 'mc-btn-dark opacity-85'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Framed Screenshot */}
-          <div className="mc-oak-panel p-3 sm:p-5">
-            <div className="overflow-hidden border-[3px] border-[#1c1209] bg-[#161210]">
-              <img
-                src={`${import.meta.env.BASE_URL}${currentCapture.file}`}
-                alt={currentCapture.label}
-                className="mx-auto max-h-[520px] w-full object-contain"
-              />
-            </div>
-            <div className="mc-parchment-card mt-3 flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center">
-              <span className="text-sm font-medium leading-relaxed text-[#352314]">
-                {currentCapture.caption}
-              </span>
-              <span className="shrink-0 font-pixel text-[11px] font-bold text-[#7c5329]">
-                PyQt6 · 60FPS
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* Core Craft & Reading Motivation Mechanics */}
       <section id="features" className="py-16">
